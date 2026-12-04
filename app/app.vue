@@ -4,6 +4,7 @@
             <select v-model="testType" class="level-select">
                 <option value="HiRaGaNa">N4-讀音</option>
                 <option value="GrammarSelection">N4-文法選填</option>
+                <option value="Sort">N4-排序</option>
             </select>
         </header>
 
