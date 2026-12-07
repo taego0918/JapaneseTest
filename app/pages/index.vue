@@ -21,7 +21,7 @@
                 ｜ <span class="stat-correct">對 {{ correctCount }} 題</span>
                 ／ <span class="stat-wrong">錯 {{ wrongCount }} 題</span>
             </p>
-            <div id="target">
+            <div id="target" v-if="testType !=='Word'">
                 <p class="topic" v-html="randomItem.topic"></p>
                 <!-- 用洗牌後的 shuffledItems 印出選項 -->
                 <p class="option-item"
@@ -33,31 +33,53 @@
                     v-for="(option, index) in shuffledItems"
                     :key="index">
                     {{ option.A }}
-                </p>
+                </p> 
                 <!-- 用 v-html 讓 <br/> 換行生效 -->
                 <p class="explain" v-show="isClicked" v-html="randomItem.explain"></p>
             </div>
+
+            <!-- 單字 -->
+            <div v-if="testType=='Word'" >               
+                <p class="word"  v-if="testType=='Word'" v-html="randomItem.word" ></p>
+                <input
+                    id="wordInput"
+                    class="tts-input"
+                    :class="{
+                        'wrong-item': isClicked && wordInput !== randomItem.answer,
+                        'correct-item': isClicked && wordInput === randomItem.answer
+                    }" 
+                    v-model="wordInput"
+                    @keydown.enter.prevent="onClick()"
+                    type="text">
+                <button @click="onClick()">送出</button>
+            </div>
+            <div id="wordDetailed" class="wordDetailed" v-show="isClicked" >
+
+            </div>
+
         </div>
         <p v-else>載入中...</p>
         <!-- 點擊按鈕可以再次隨機抽一筆 -->
-        <button @click="getRandomItem">下一題</button>
+        <button v-show="isClicked"  @click="getRandomItem">下一題</button>
         <p id="temp"></p>
     </div>
 </template>
 
 <script setup>
     import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
-
+    import soundIcon from '../../assets/img/sound.png'
     // 1. 直接靜態引入各個級別的 JS 題庫檔案（支援註解）
     import N4HiRaGaNa from '../../assets/data/N4/HiRaGaNa.js';
     import N4GrammarSelection from '../../assets/data/N4/GrammarSelection.js';
     import N4Sort from '../../assets/data/N4/Sort.js';
+    import N4Word from '../../assets/data/N4/Word.js';
 
     // 2. 建立題庫對應表
     const quizDatabases = {
         N4HiRaGaNa,
         N4GrammarSelection,
-        N4Sort
+        N4Sort,
+        N4Word
     };
 
     // 3. 取得從 app.vue 傳過來的全域狀態
@@ -73,6 +95,7 @@
     const usedIndices = ref(new Set());
     const correctCount = ref(0);
     const wrongCount = ref(0);
+    const wordInput = ref('');
 
     // Speech Synthesis 狀態
     const ttsText = ref('');
@@ -145,6 +168,17 @@
         }
     };
 
+    const setPronunciation = () =>{
+        if(testType.value !== 'Word') return;
+        const result = randomItem.value.pronunciation.replace(/^\[|\]$/g, "");
+        const items = result.split("][");
+        if(items.length > 1){
+            randomItem.value.answer = items[0];
+        }else{
+            randomItem.value.answer = randomItem.value.word;
+        }
+    }
+
     const resetScoreStats = () => {
         correctCount.value = 0;
         wrongCount.value = 0;
@@ -207,6 +241,7 @@
             currentIndex.value = pickUnseenIndex();
             resetCurrentOptionStates();
             shuffleCurrentOptions();
+            setPronunciation();
         } else {
             shuffledItems.value = [];
         }
@@ -251,32 +286,93 @@
 
     const onClick = async (option) => {
         if (isClicked.value) return;
+        isClicked.value = true;
+        const temp = document.querySelector('#temp');
 
-        if (option.B) {
-            correctCount.value += 1;
-            isClicked.value = true;
-        } else {
-            option.isWrong = true;
-            wrongCount.value += 1;
-            isClicked.value = true;
-
-            // 等待 Vue 將 wrong-item、correct-item 與 v-show 的解析顯示更新到 DOM
-            await nextTick();
-
-            const target = document.querySelector('#target');
-            const temp = document.querySelector('#temp');
-
-            if (target && temp) {
-                const cloned = target.cloneNode(true);
-                cloned.removeAttribute('id'); // 避免複製出重複的 id
-
-                // 移除複製出來的選項上的 @click 行為（cloneNode 本身不會複製 Vue 事件，但移除 cursor 提示更直覺）
-                cloned.querySelectorAll('.option-item').forEach((el) => {
-                    el.style.cursor = 'default';
-                });
-
-                temp.appendChild(cloned);
+        if(testType.value !== 'Word'){
+            if (option.B) {
+                correctCount.value += 1;
+            } else {
+                option.isWrong = true;
+                wrongCount.value += 1;
+    
+                // 等待 Vue 將 wrong-item、correct-item 與 v-show 的解析顯示更新到 DOM
+                await nextTick();
+    
+                const target = document.querySelector('#target');
+    
+                if (target && temp) {
+                    const cloned = target.cloneNode(true);
+                    cloned.removeAttribute('id'); // 避免複製出重複的 id
+    
+                    // 移除複製出來的選項上的 @click 行為（cloneNode 本身不會複製 Vue 事件，但移除 cursor 提示更直覺）
+                    cloned.querySelectorAll('.option-item').forEach((el) => {
+                        el.style.cursor = 'default';
+                    });
+    
+                    temp.appendChild(cloned);
+                }
             }
+        }else {
+            const wordDetailed = document.querySelector('#wordDetailed');
+            wordDetailed.innerHTML = '';
+            const word = document.createElement('p');
+            word.classList = 'strong relative';
+            word.textContent = randomItem.value.word;
+            const btn = document.createElement('button');
+            btn.type = 'button'; // 避免在 form 裡誤觸送出
+            btn.className = 'icon-btn';
+            btn.addEventListener('click', () => {
+                speakText(randomItem.value.word); // 點擊播放目前這個單字
+            });
+
+            const img = document.createElement('img');
+            img.src = soundIcon; // 對應 <script setup> 裡 import 的 soundIcon
+            img.alt = '播放單字語音';
+            img.className = 'icon-white';
+
+            btn.appendChild(img);
+            word.appendChild(btn);
+
+            const pronunciation = document.createElement('p');
+            pronunciation.textContent = randomItem.value.pronunciation;
+            const type = document.createElement('p');
+            type.textContent = randomItem.value.type;
+            const mean = document.createElement('p');
+            mean.className = 'mean';
+            mean.textContent = randomItem.value.mean;
+            const text = document.createElement('p');
+            text.className = 'strong';
+            text.textContent = '例句:';
+            const example = document.createElement('p');
+            example.className = 'relative';
+            example.textContent = randomItem.value.example;
+
+            const btn2 = document.createElement('button');
+            btn2.type = 'button'; // 避免在 form 裡誤觸送出
+            btn2.className = 'icon-btn';
+            btn2.addEventListener('click', () => {
+                speakText(randomItem.value.example); // 點擊播放目前這個單字
+            });
+
+            const img2 = document.createElement('img');
+            img2.src = soundIcon; // 對應 <script setup> 裡 import 的 soundIcon
+            img2.alt = '播放單字語音';
+            img2.className = 'icon-white';
+
+            btn2.appendChild(img2);
+            example.appendChild(btn2);
+
+            const translate = document.createElement('p');
+            translate.textContent = randomItem.value.translate;
+
+            wordDetailed.appendChild(word);
+            wordDetailed.appendChild(pronunciation);
+            wordDetailed.appendChild(type);
+            wordDetailed.appendChild(text);
+            wordDetailed.appendChild(mean);
+            wordDetailed.appendChild(example);
+            wordDetailed.appendChild(translate);
         }
     };
 
@@ -293,6 +389,8 @@
         isClicked.value = false;
         currentIndex.value = pickUnseenIndex();
         shuffleCurrentOptions();
+        setPronunciation();
+        wordInput.value = '';
         if (typeof window !== 'undefined') {
         window.scrollTo({
             top: 0,
@@ -309,6 +407,29 @@
     }
     h1 {
         color: #00dc82;
+    }
+    :deep(.strong){
+        font-size: 20px;
+        font-weight: bold;
+    }
+    :deep(.relative){
+        position: relative;
+    }
+    :deep(.mean){
+        color: #876db6;
+    }
+    :deep(.icon-btn){
+        position: absolute;
+        right: 0px;
+        border: 0px;
+        background-color: #000000;
+    }
+    :deep(.icon-white) {
+        width: 20px;
+        height: 20px;
+        display: block;
+        /* 黑色 -> 白色，透明底維持透明 */
+        filter: invert(1);
     }
     .tts-bar {
         display: flex;
@@ -353,6 +474,10 @@
         width: 100%;
         text-align: left;
     }
+    .word{
+        font-size: 24px;
+        margin: 10px auto;
+    }
     .option-item{
         margin: 10px auto;
         max-width: 500px;
@@ -382,5 +507,15 @@
         border-radius:5px;
         background-color: #2a213b;
         text-align: left;
+    }
+    .wordDetailed{
+        color: #ffffff;
+        text-align: left;
+        max-width: 600px;
+        width: 100%;
+        margin: 0 auto;
+        border: 4px solid #2a213b;
+        border-radius:5px;
+    padding: 10px 20px;
     }
 </style>

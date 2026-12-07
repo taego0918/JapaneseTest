@@ -5,6 +5,7 @@
                 <option value="HiRaGaNa">N4-讀音</option>
                 <option value="GrammarSelection">N4-文法選填</option>
                 <option value="Sort">N4-排序</option>
+                <option value="Word">N4-單字</option>
             </select>
         </header>
 
