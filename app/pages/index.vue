@@ -1,17 +1,5 @@
 <template>
     <div style="text-align: center;">
-        <!-- 輸入框 + 送出播放語音 -->
-        <form class="tts-bar" @submit.prevent="speakCustomText">
-            <input
-                v-model="ttsText"
-                type="text"
-                class="tts-input"
-                placeholder="輸入想聽的文字（例如日文單字或句子）..."
-            />
-            <button type="submit">
-                {{ isSpeaking ? '停止' : '送出播放' }}
-            </button>
-        </form>
 
         <!-- 確保已掛載到 Client 且 data 已經載入完成才顯示，避免 SSR 隨機水合不一致 -->
         <div style="text-align: center;" v-if="isMounted && data && data.length && randomItem">
@@ -40,7 +28,7 @@
 
             <!-- 單字 -->
             <div v-if="testType=='Word'" >               
-                <p class="word"  v-if="testType=='Word'" v-html="randomItem.word" ></p>
+                <p class="word" v-if="testType=='Word'" v-html="randomItem.word" ></p>
                 <input
                     id="wordInput"
                     class="tts-input"
@@ -68,23 +56,26 @@
 <script setup>
     import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
     import soundIcon from '../../assets/img/sound.png'
-    // 1. 直接靜態引入各個級別的 JS 題庫檔案（支援註解）
+
     import N4HiRaGaNa from '../../assets/data/N4/HiRaGaNa.js';
     import N4GrammarSelection from '../../assets/data/N4/GrammarSelection.js';
     import N4Sort from '../../assets/data/N4/Sort.js';
     import N4Word from '../../assets/data/N4/Word.js';
+    import N3Word from '../../assets/data/N3/Word.js';
 
     // 2. 建立題庫對應表
     const quizDatabases = {
         N4HiRaGaNa,
         N4GrammarSelection,
         N4Sort,
-        N4Word
+        N4Word,
+        N3Word
     };
 
     // 3. 取得從 app.vue 傳過來的全域狀態
     const level = useState('quizLevel');
     const testType = useState('quizType');
+    const ttsText = useState('quizTtsText', () => '');
 
     // 4. 根據當前 level 初始化對應的資料
     const data = ref(quizDatabases[level.value + testType.value] || []);
@@ -98,7 +89,6 @@
     const wordInput = ref('');
 
     // Speech Synthesis 狀態
-    const ttsText = ref('');
     const isSpeaking = ref(false);
     const voices = ref([]);
     let synth = null;
@@ -316,63 +306,53 @@
         }else {
             const wordDetailed = document.querySelector('#wordDetailed');
             wordDetailed.innerHTML = '';
-            const word = document.createElement('p');
-            word.classList = 'strong relative';
-            word.textContent = randomItem.value.word;
-            const btn = document.createElement('button');
-            btn.type = 'button'; // 避免在 form 裡誤觸送出
-            btn.className = 'icon-btn';
-            btn.addEventListener('click', () => {
-                speakText(randomItem.value.word); // 點擊播放目前這個單字
+
+            ['word','pronunciation','type','mean','text','example','translate'].forEach(item=>{
+                const temp = document.createElement('p');
+                temp.textContent = (item === 'text')?  '例句' : randomItem.value[item];
+
+                switch(item){
+                    case 'word':
+                    case 'example':
+                        {   
+                            if(item === 'word'){
+                                temp.classList = 'strong relative';
+                            }else{
+                                temp.className = 'relative';
+                            }
+
+                            const btn = document.createElement('button');
+                            btn.type = 'button'; // 避免在 form 裡誤觸送出
+                            btn.className = 'icon-btn';
+                            btn.addEventListener('click', () => {
+                                ttsText.value = randomItem.value[item];
+                                //speakText(randomItem.value[item]); // 點擊播放目前這個單字
+                            });
+
+                            const img = document.createElement('img');
+                            img.src = soundIcon; // 對應 <script setup> 裡 import 的 soundIcon
+                            img.alt = '播放單字語音';
+                            img.className = 'icon-white';
+
+                            btn.appendChild(img);
+                            temp.appendChild(btn);
+                        }
+                        break;
+                    case 'mean': {
+                            temp.className = 'mean';
+                        }
+                        break;
+                    case 'text': {
+                            temp.className = 'strong';
+                        }
+                        break;
+                    default:
+                        break;
+                }
+
+                wordDetailed.appendChild(temp);
             });
 
-            const img = document.createElement('img');
-            img.src = soundIcon; // 對應 <script setup> 裡 import 的 soundIcon
-            img.alt = '播放單字語音';
-            img.className = 'icon-white';
-
-            btn.appendChild(img);
-            word.appendChild(btn);
-
-            const pronunciation = document.createElement('p');
-            pronunciation.textContent = randomItem.value.pronunciation;
-            const type = document.createElement('p');
-            type.textContent = randomItem.value.type;
-            const mean = document.createElement('p');
-            mean.className = 'mean';
-            mean.textContent = randomItem.value.mean;
-            const text = document.createElement('p');
-            text.className = 'strong';
-            text.textContent = '例句:';
-            const example = document.createElement('p');
-            example.className = 'relative';
-            example.textContent = randomItem.value.example;
-
-            const btn2 = document.createElement('button');
-            btn2.type = 'button'; // 避免在 form 裡誤觸送出
-            btn2.className = 'icon-btn';
-            btn2.addEventListener('click', () => {
-                speakText(randomItem.value.example); // 點擊播放目前這個單字
-            });
-
-            const img2 = document.createElement('img');
-            img2.src = soundIcon; // 對應 <script setup> 裡 import 的 soundIcon
-            img2.alt = '播放單字語音';
-            img2.className = 'icon-white';
-
-            btn2.appendChild(img2);
-            example.appendChild(btn2);
-
-            const translate = document.createElement('p');
-            translate.textContent = randomItem.value.translate;
-
-            wordDetailed.appendChild(word);
-            wordDetailed.appendChild(pronunciation);
-            wordDetailed.appendChild(type);
-            wordDetailed.appendChild(text);
-            wordDetailed.appendChild(mean);
-            wordDetailed.appendChild(example);
-            wordDetailed.appendChild(translate);
         }
     };
 
@@ -446,6 +426,8 @@
         border: 1px solid #353848;
         background-color: #1c1c24;
         color: #ffffff;
+        margin-bottom: 10px;
+        margin-right: 10px;
     }
     .progress {
         font-size: 14px;

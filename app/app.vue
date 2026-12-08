@@ -1,22 +1,10 @@
 <template>
     <div style="background-color: black; min-height: 100vh; padding: 20px;">
-        <header style="text-align: center; margin-bottom: 20px;">
-            <select v-model="testType" class="level-select">
-                <option value="HiRaGaNa">N4-讀音</option>
-                <option value="GrammarSelection">N4-文法選填</option>
-                <option value="Sort">N4-排序</option>
-                <option value="Word">N4-單字</option>
-            </select>
-        </header>
-
+        <SelectType />
+        <Speak />
         <NuxtPage />
     </div>
 </template>
-
-<script setup>
-    const level = useState('quizLevel', () => 'N4');
-    const testType = useState('quizType', () => 'GrammarSelection');
-</script>
 
 <style>
     body {
@@ -46,15 +34,5 @@
 
     ::-webkit-scrollbar-thumb:hover {
         background: #4a4e63; /* 滑鼠懸停時滑塊的顏色變亮一點 */
-    }
-
-    .level-select {
-        padding: 8px 16px;
-        cursor: pointer;
-        color: white;
-        background-color: #252530;
-        border: 1px solid #353848;
-        border-radius: 4px;
-        font-size: 16px;
     }
 </style>
