@@ -494,10 +494,9 @@
         color: #ffffff;
         text-align: left;
         max-width: 600px;
-        width: 100%;
-        margin: 0 auto;
+        margin: 20px auto;
         border: 4px solid #2a213b;
         border-radius:5px;
-    padding: 10px 20px;
+        padding: 10px 20px;
     }
 </style>

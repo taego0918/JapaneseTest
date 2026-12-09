@@ -1,12 +1,12 @@
 <template>
     <div style="text-align: center;">
-        <select v-model="level" class="level-select" style="text-align: center; margin-bottom: 20px;">
+        <select v-model="level" class="level-select">
             <option value="N5">N5</option>
             <option value="N4">N4</option>
             <option value="N3">N3</option>
         </select>
         &lang;
-        <select v-model="testType" class="level-select" style="text-align: center; margin-bottom: 20px;">
+        <select v-model="testType" class="level-select">
             <option value="HiRaGaNa">讀音</option>
             <option value="GrammarSelection">文法選填</option>
             <option value="Sort">排序</option>
@@ -29,5 +29,7 @@
         border: 1px solid #353848;
         border-radius: 4px;
         font-size: 16px;
+        text-align: center;
+        margin-bottom: 20px;
     }
 </style>
